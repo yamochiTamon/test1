@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>タスク期限管理システム</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="header-bar">
+        <input type="text" id="appTitle" class="app-title-input" value="タスク期限管理システム" onchange="app.saveTitle()">
+    </div>
+    
+    <div class="container">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; padding: 20px 0;">
+            <h1 style="margin: 0;">📋 タスク期限管理システム</h1>
+            <div style="position: relative;">
+                <button class="btn" onclick="app.notification.showNotificationCenter()" style="position: relative; padding: 10px 20px;">
+                    🔔 通知センター
+                    <span id="notificationBadge" style="display: none; position: absolute; top: -5px; right: -5px; background: #f44336; color: white; border-radius: 50%; width: 24px; height: 24px; font-size: 12px; font-weight: bold; line-height: 24px; text-align: center;">0</span>
+                </button>
+            </div>
+        </div>
+        
+        <div class="tabs">
+            <button class="tab-button active" data-tab="calendar">📅 カレンダー</button>
+            <button class="tab-button" data-tab="members">👥 メンバー情報管理</button>
+            <button class="tab-button" data-tab="taskview">📋 タスク別表示</button>
+            <button class="tab-button" data-tab="datatable">📊 データテーブル</button>
+            <button class="tab-button" data-tab="settings">⚙️ タスク期限管理</button>
+        </div>
+
+        <!-- 第1シート: カレンダー -->
+        <div id="calendar" class="tab-content active">
+            <div class="calendar-header">
+                <div style="display: flex; align-items: center; gap: 15px; justify-content: center;">
+                    <div>
+                        <label style="margin-right: 5px;">年:</label>
+                        <select id="yearSelect" onchange="app.calendar.changeYear()" style="padding: 5px; font-size: 14px; border: 1px solid #ddd; border-radius: 4px;">
+                        </select>
+                    </div>
+                    <h2 id="currentMonth"></h2>
+                </div>
+                <div class="calendar-nav">
+                    <button onclick="app.calendar.previousMonth()">◀ 前月</button>
+                    <button onclick="app.calendar.today()">今月</button>
+                    <button onclick="app.calendar.nextMonth()">次月 ▶</button>
+                </div>
+            </div>
+            <div class="calendar-grid" id="calendarGrid"></div>
+        </div>
+
+        <!-- 第2シート: メンバー情報管理 -->
+        <div id="members" class="tab-content">
+            <div class="toolbar">
+                <div>
+                    <button class="btn btn-success" onclick="app.members.showAddModal()">➕ 新規メンバー追加</button>
+                    <button class="btn" onclick="app.members.manualSort()">🔄 並び替え実行</button>
+                    <button class="btn" id="undoSortBtn" onclick="app.members.undoSort()" disabled style="opacity: 0.5;">↩️ 1個前に戻る</button>
+                    <button class="btn" onclick="app.members.openCsvImport()">📁 CSVインポート</button>
+                    <input type="file" id="memberCsvUpload" accept=".csv" onchange="app.members.importCSV(event)" style="display: none;">
+                    <button class="btn btn-secondary" onclick="app.members.exportCSV()">💾 CSVエクスポート</button>
+                </div>
+                <input type="text" class="search-box" id="memberSearch" placeholder="🔍 検索..." onkeyup="app.members.search()">
+            </div>
+            <div class="table-container">
+                <table id="membersTable">
+                    <thead>
+                        <tr>
+                            <th>メンバー名</th>
+                            <th>個人コード</th>
+                            <th>生年月日</th>
+                            <th>国籍</th>
+                            <th>何期生</th>
+                            <th>期限タスク</th>
+                            <th>期限(年)</th>
+                            <th>計算用期限(日)</th>
+                            <th>期限取得日</th>
+                            <th>最終期日</th>
+                            <th>設定期限1</th>
+                            <th>設定期限2</th>
+                            <th>設定期限3</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="membersTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- 第3シート: タスク別表示 -->
+        <div id="taskview" class="tab-content">
+            <div class="toolbar">
+                <div>
+                    <label style="margin-right: 10px; font-weight: bold;">タスク選択:</label>
+                    <select id="taskTypeFilter" onchange="app.taskview.render()" style="padding: 8px; border: 1px solid #ddd; border-radius: 4px; font-size: 14px;">
+                        <option value="">すべて</option>
+                    </select>
+                </div>
+            </div>
+            
+            <h2 id="taskViewTitle" style="margin: 20px 0; text-align: center; color: #2c3e50;"></h2>
+            
+            <div class="timeline-container" id="timelineContainer">
+                <!-- タイムラインがここに表示される -->
+            </div>
+            
+            <div style="margin-top: 30px;">
+                <h3>📝 備忘録</h3>
+                <textarea id="taskMemo" rows="6" placeholder="メモを入力..." style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 4px; font-size: 14px; resize: vertical;" onchange="app.taskview.saveMemo()"></textarea>
+            </div>
+        </div>
+
+        <!-- 第4シート: データテーブル -->
+        <div id="datatable" class="tab-content">
+            <h2 style="margin-bottom: 15px;">表示列の選択</h2>
+            <div class="checkbox-container" id="columnCheckboxes"></div>
+            
+            <div class="toolbar">
+                <div>
+                    <button class="btn btn-secondary" onclick="app.datatable.exportCSV()">💾 CSVエクスポート</button>
+                </div>
+                <input type="text" class="search-box" id="datatableSearch" placeholder="🔍 検索..." onkeyup="app.datatable.search()">
+            </div>
+            
+            <div class="table-container">
+                <table id="datatableTable">
+                    <thead id="datatableHead"></thead>
+                    <tbody id="datatableBody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- 第4シート: タスク期限管理設定 -->
+        <div id="settings" class="tab-content">
+            <h2 style="margin-bottom: 20px;">在留資格タイプ別設定</h2>
+            
+            <div class="settings-grid" id="taskTypeSettings"></div>
+
+            <div style="margin-top: 30px;">
+                <h2 style="margin-bottom: 15px;">カスタムタスク追加</h2>
+                <div class="settings-panel">
+                    <form id="customTaskForm" onsubmit="app.settings.addCustomTask(event)">
+                        <div class="form-group">
+                            <label>タスク名 *</label>
+                            <input type="text" id="customTaskName" required placeholder="例: 健康診断">
+                        </div>
+                        <div class="form-group">
+                            <label>タスク期限(年)</label>
+                            <input type="number" id="customTaskYears" min="0" max="10" value="0">
+                        </div>
+                        <div class="form-group">
+                            <label>タスク日数</label>
+                            <input type="number" id="customTaskDays" min="0" max="3650" value="30">
+                        </div>
+                        <div class="form-group">
+                            <label>設定期限1(最終期日までの日数) *</label>
+                            <input type="number" id="customTaskAlert1" required min="1" max="365" value="90">
+                        </div>
+                        <div class="form-group">
+                            <label>設定期限2(最終期日までの日数) *</label>
+                            <input type="number" id="customTaskAlert2" required min="1" max="365" value="60">
+                        </div>
+                        <div class="form-group">
+                            <label>設定期限3(最終期日までの日数) *</label>
+                            <input type="number" id="customTaskAlert3" required min="1" max="365" value="30">
+                        </div>
+                        <button type="submit" class="btn btn-success">➕ タスクを追加</button>
+                    </form>
+                </div>
+                
+                <div id="customTasksList" style="margin-top: 20px;"></div>
+            </div>
+
+            <div style="margin-top: 30px; text-align: center;">
+                <button class="btn btn-success" onclick="app.settings.save()">💾 設定を保存</button>
+                <button class="btn btn-secondary" onclick="app.settings.reset()">🔄 デフォルトに戻す</button>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- メンバー追加/編集モーダル -->
+    <div id="memberModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="memberModalTitle">メンバー追加</h2>
+                <button class="close" onclick="app.members.closeModal()">&times;</button>
+            </div>
+            <form id="memberForm" onsubmit="app.members.saveMember(event)">
+                <input type="hidden" id="memberId">
+                
+                <div class="form-group">
+                    <label for="memberName">メンバー名 *</label>
+                    <input type="text" id="memberName" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="memberCode">個人コード</label>
+                    <input type="text" id="memberCode">
+                </div>
+
+                <div class="form-group">
+                    <label for="memberBirthDate">生年月日</label>
+                    <input type="date" id="memberBirthDate">
+                </div>
+
+                <div class="form-group">
+                    <label for="memberNationality">国籍</label>
+                    <input type="text" id="memberNationality">
+                </div>
+
+                <div class="form-group">
+                    <label for="memberGeneration">何期生</label>
+                    <input type="text" id="memberGeneration">
+                </div>
+
+                <div class="form-group">
+                    <label for="memberTaskType">期限タスク(在留資格タイプ)</label>
+                    <select id="memberTaskType" onchange="app.members.updateTaskTypeFields()">
+                        <option value="">選択してください</option>
+                    </select>
+                </div>
+
+                <div id="taskTypeInfo" style="background: #f5f5f5; padding: 10px; border-radius: 4px; margin-bottom: 15px; display: none;">
+                    <strong>タスク期限管理の設定:</strong>
+                    <div id="taskTypeInfoContent" style="font-size: 14px; margin-top: 5px;"></div>
+                </div>
+
+                <div class="form-group">
+                    <label for="memberStartDate">期限取得日(在留資格取得日)</label>
+                    <input type="date" id="memberStartDate" onchange="app.members.calculateDeadlines()">
+                    <small style="color: #666;">期限取得日を入力すると、期限が自動計算されます</small>
+                </div>
+
+                <div class="form-group">
+                    <label for="memberDeadline">最終期限(直接入力)</label>
+                    <input type="date" id="memberDeadline" onchange="app.members.calculateFromDeadline()">
+                    <small style="color: #666;">期限を直接入力すると、設定期限が自動計算されます</small>
+                </div>
+
+                <div style="margin-top: 20px; text-align: right;">
+                    <button type="button" class="btn btn-secondary" onclick="app.members.closeModal()">キャンセル</button>
+                    <button type="submit" class="btn btn-success">保存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- タスク詳細モーダル -->
+    <div id="taskModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>タスク詳細</h2>
+                <button class="close" onclick="app.calendar.closeTaskModal()">&times;</button>
+            </div>
+            <div id="taskModalContent"></div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+    <script src="calendar.js"></script>
+    <script src="members.js"></script>
+    <script src="taskview.js"></script>
+    <script src="datatable.js"></script>
+    <script src="settings.js"></script>
+    <script src="notification.js"></script>
+</body>
+</html>
